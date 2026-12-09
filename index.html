@@ -139,8 +139,8 @@ footer{padding:30px 0;color:var(--muted);font-size:.9rem;border-top:1px solid va
       <div class="card">
         <h3 style="font-size:1.3rem">Your reservation</h3>
         <div class="row">
-          <div><label>Check-in</label><input type="text" id="inTxt" readonly placeholder="Select date"></div>
-          <div><label>Check-out</label><input type="text" id="outTxt" readonly placeholder="Select date"></div>
+          <div><label>Check-in (from <span class="ci"></span>)</label><input type="text" id="inTxt" readonly placeholder="Select date"></div>
+          <div><label>Check-out (by <span class="co"></span>)</label><input type="text" id="outTxt" readonly placeholder="Select date"></div>
         </div>
         <label for="roomSel">Group size</label>
         <select id="roomSel" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)"></select>
@@ -169,6 +169,7 @@ footer{padding:30px 0;color:var(--muted);font-size:.9rem;border-top:1px solid va
       <div><b>Made for groups</b><span>Rates by group size, from 10 to 30 guests.</span></div>
       <div><b>Free Wi-Fi</b><span>In rooms and common areas.</span></div>
       <div><b>Tagaytay’s cool weather</b><span>Fresh highland air all year round.</span></div>
+      <div><b>Check-in 2 PM, check-out 10 AM</b><span>Check out the next day by 10 AM.</span></div>
       <div><b>Free parking</b><span>On site, first come first served.</span></div>
     </div>
   </section>
@@ -183,9 +184,9 @@ footer{padding:30px 0;color:var(--muted);font-size:.9rem;border-top:1px solid va
 <footer><div class="wrap" id="foot"></div></footer>
 
 <dialog id="done">
-  <h2 style="font-size:1.6rem">Reservation saved</h2>
+  <h2 style="font-size:1.6rem">Reservation request saved</h2>
   <p id="doneMsg"></p>
-  <a class="btn" id="mailLink" style="display:block;text-align:center;text-decoration:none">Email the resort to confirm</a>
+  <a class="btn" id="mailLink" style="display:block;text-align:center;text-decoration:none">Email the resort with your booking</a>
   <button class="btn alt" id="closeDone">Close</button>
 </dialog>
 
@@ -194,6 +195,10 @@ footer{padding:30px 0;color:var(--muted);font-size:.9rem;border-top:1px solid va
 const CONFIG = {
   name: "Casa James",
   location: "Tagaytay, Cavite",
+  checkInTime: "2:00 PM",
+  checkOutTime: "10:00 AM",          // check-out is the next day (or the last day of the stay)
+  depositPercent: 50,                // downpayment due before check-in
+  payment: "GCash: 09XX XXX XXXX (Casa James) · Bank: BANK NAME, ACCT NO. 0000-0000-00",   // EDIT: your real payment details
   email: "reservations@example.com",      // where the confirmation email goes
   currency: "₱",
   maxNights: 14,
@@ -244,6 +249,13 @@ try { saved = JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch(e){} };
 
 const today = new Date();
+/* Auto-reset: once a month has passed, saved bookings and booked-date entries that ended before the 1st of the current month are deleted */
+{
+  const monthStart = iso(new Date(today.getFullYear(), today.getMonth(), 1));
+  const kept = saved.filter(b => b.checkOut >= monthStart);
+  if(kept.length !== saved.length){ saved = kept; persist(); }
+  CONFIG.blocked = CONFIG.blocked.filter(b => b.to >= monthStart);   // also drops past booked dates from the list
+}
 let view = new Date(today.getFullYear(), today.getMonth(), 1);   // opens on the current month
 let room = CONFIG.rooms[0].id;
 let start = null, end = null;
@@ -259,6 +271,8 @@ function takenNights(roomId){
 
 function init(){
   $("brand").textContent = CONFIG.name;
+  document.querySelectorAll(".ci").forEach(e=>e.textContent=CONFIG.checkInTime);
+  document.querySelectorAll(".co").forEach(e=>e.textContent=CONFIG.checkOutTime);
   $("foot").textContent = `© ${today.getFullYear()} ${CONFIG.name} · ${CONFIG.location} · Reservations: ${CONFIG.email}`;
   $("dow").innerHTML = ["Su","Mo","Tu","We","Th","Fr","Sa"].map(d=>`<span>${d}</span>`).join("");
   $("monthSel").innerHTML = MONTHS.map((m,i)=>`<option value="${i}">${m}</option>`).join("");
@@ -342,6 +356,8 @@ function pricing(){
   return {r,n,sub,applied,disc,total:sub-disc,codeMsg,codeBad:!!code && (!CONFIG.discounts.find(x=>x.code===code))};
 }
 
+const depositOf = t => Math.round(t*CONFIG.depositPercent/100);
+
 function updateSummary(){
   const r = CONFIG.rooms.find(x=>x.id===room);
   $("inTxt").value = start ? fmt(start) : "";
@@ -352,14 +368,16 @@ function updateSummary(){
   $("summary").innerHTML = `<div><span>${money(r.price)} × ${p.n} night${p.n>1?"s":""}</span><span>${money(p.sub)}</span></div>`
     + p.applied.map(a=>`<div style="color:var(--lagoon)"><span>${a.label}</span><span>−${money(a.amt)}</span></div>`).join("")
     + (p.codeMsg ? `<div style="color:var(--muted);font-size:.85rem">${p.codeMsg}</div>` : "")
-    + `<div class="total"><span>Total, pay on arrival</span><span>${money(p.total)}</span></div>`;
+    + `<div class="total"><span>Total</span><span>${money(p.total)}</span></div>`
+    + `<div style="margin-top:8px"><span>Downpayment (${CONFIG.depositPercent}%), pay before check-in</span><b style="float:right">${money(depositOf(p.total))}</b></div>`
+    + `<div style="color:var(--muted)"><span>Balance at check-in</span><span style="float:right">${money(p.total-depositOf(p.total))}</span></div>`;
 }
 
 function renderBookings(){
   $("bookings").innerHTML = saved.length ? saved.map(b=>{
     const r = CONFIG.rooms.find(x=>x.id===b.roomId);
     return `<div class="bk"><div><b>${b.ref}</b> · ${r?r.name:b.roomId}<br>
-      <small>${fmt(b.checkIn)} to ${fmt(b.checkOut)} · ${b.name}</small></div>
+      <small>${fmt(b.checkIn)} ${CONFIG.checkInTime} to ${fmt(b.checkOut)} ${CONFIG.checkOutTime} · ${b.name} · Downpayment ${money(b.deposit||0)}</small></div>
       <button data-cancel="${b.ref}">Cancel booking</button></div>`;
   }).join("") : `<span style="color:var(--muted)">No bookings yet. Pick your dates above to make one.</span>`;
 }
@@ -378,11 +396,11 @@ function submit(){
   if(!(guests>=1) || guests>r.cap) return err(`The ${r.name} rate covers 1 to ${r.cap} guests. Pick a larger group size for more.`);
   const ref = "CJ-" + Math.random().toString(36).slice(2,7).toUpperCase();
   const p = pricing(); const total = p.total;
-  saved.push({ref, roomId:room, checkIn:start, checkOut:end, name, email, phone, guests, total, discount:p.disc});
+  saved.push({ref, roomId:room, checkIn:start, checkOut:end, name, email, phone, guests, total, deposit:depositOf(total), discount:p.disc});
   persist();
-  const body = `Reservation ${ref}%0D%0A${r.name}%0D%0ACheck-in: ${fmt(start)}%0D%0ACheck-out: ${fmt(end)}%0D%0AGuests: ${guests}%0D%0A${p.disc?"Discount: -"+money(p.disc)+" ("+p.applied.map(a=>a.label).join(", ")+")%0D%0A":""}Total: ${money(total)}%0D%0AName: ${encodeURIComponent(name)}%0D%0APhone: ${encodeURIComponent(phone)}`;
+  const body = `Reservation ${ref}%0D%0A${r.name}%0D%0ACheck-in: ${fmt(start)}%0D%0ACheck-out: ${fmt(end)}%0D%0AGuests: ${guests}%0D%0A${p.disc?"Discount: -"+money(p.disc)+" ("+p.applied.map(a=>a.label).join(", ")+")%0D%0A":""}Total: ${money(total)}%0D%0ADownpayment (${CONFIG.depositPercent}%25): ${money(depositOf(total))}%0D%0ACheck-in time: ${CONFIG.checkInTime}%0D%0ACheck-out time: ${CONFIG.checkOutTime}%0D%0AName: ${encodeURIComponent(name)}%0D%0APhone: ${encodeURIComponent(phone)}`;
   $("mailLink").href = `mailto:${CONFIG.email}?subject=${encodeURIComponent("Booking "+ref)}&body=${body}`;
-  $("doneMsg").textContent = `${r.name}, ${fmt(start)} to ${fmt(end)}. Your reference is ${ref}. Total ${money(total)}, paid on arrival.`;
+  $("doneMsg").textContent = `${r.name}, ${fmt(start)} to ${fmt(end)}. Your reference is ${ref}. Total ${money(total)}. Check-in ${CONFIG.checkInTime}, check-out ${CONFIG.checkOutTime}. To confirm, pay the ${CONFIG.depositPercent}% downpayment of ${money(depositOf(total))} before check-in, then email the proof of payment. Payment details: ${CONFIG.payment}`;
   $("done").showModal();
   start = end = null; $("err").textContent = "";
   render(); renderBookings();

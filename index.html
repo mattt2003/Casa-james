@@ -84,6 +84,16 @@ label{display:block;font-weight:600;font-size:.9rem;margin:14px 0 5px}
 .amen div{padding:16px;border-left:4px solid var(--sun);background:var(--card);border-radius:0 12px 12px 0}
 .amen b{display:block}
 .amen span{color:var(--muted);font-size:.92rem}
+.pay{display:grid;grid-template-columns:1fr auto;gap:4px 14px;margin:10px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--foam);font-size:.92rem;max-width:460px}
+.pay span:nth-child(even){text-align:right}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.8rem;font-weight:600;white-space:nowrap}
+.badge.paid{background:color-mix(in srgb,#1f9d63 20%,transparent);color:#157a4b}
+.badge.due{background:color-mix(in srgb,var(--sun) 35%,transparent);color:var(--ink)}
+.badge.na{background:var(--booked);color:var(--muted)}
+@media(prefers-color-scheme:dark){.badge.paid{color:#5fd49b}}
+.bk .acts{display:flex;gap:6px;flex-wrap:wrap}
+.bk .acts button.ok{color:var(--lagoon)}
+.bk .acts button:disabled{opacity:.4;cursor:default}
 .bk{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .bk:last-child{border:0}
 .bk button{background:none;border:1px solid var(--line);color:var(--danger);border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
@@ -151,11 +161,13 @@ footer{padding:30px 0;color:var(--muted);font-size:.9rem;border-top:1px solid va
         <div class="row" style="grid-template-columns:1fr">
           <div><label for="phone">Mobile number</label><input type="tel" id="phone" autocomplete="tel"></div>
         </div>
+        <label for="payref">Payment reference no. (optional)</label>
+        <input type="text" id="payref" autocomplete="off" placeholder="If you already paid the downpayment">
         <label for="promo">Promo code (optional)</label>
         <input type="text" id="promo" autocomplete="off" placeholder="Enter code">
         <div class="summary" id="summary" aria-live="polite"></div>
         <div class="err" id="err" role="alert"></div>
-        <button class="btn" id="submit">Reserve this stay</button>
+        <button class="btn" id="submit">Save booking</button>
         <button class="btn alt" id="clear" type="button" style="margin-top:8px">Clear dates</button>
       </div>
     </div>
@@ -174,8 +186,8 @@ footer{padding:30px 0;color:var(--muted);font-size:.9rem;border-top:1px solid va
   </section>
 
   <section>
-    <h2>Your bookings</h2>
-    <p class="sub">Bookings you made on this device.</p>
+    <h2>Bookings</h2>
+    <p class="sub">Saved in this browser only. Use the same device and browser each time.</p>
     <div class="card" id="bookings"></div>
   </section>
 </main>
@@ -183,8 +195,9 @@ footer{padding:30px 0;color:var(--muted);font-size:.9rem;border-top:1px solid va
 <footer><div class="wrap" id="foot"></div></footer>
 
 <dialog id="done">
-  <h2 style="font-size:1.6rem">Reservation request sent</h2>
+  <h2 style="font-size:1.6rem">Booking saved</h2>
   <p id="doneMsg"></p>
+  <button class="btn" id="copyMsg">Copy message for the guest</button>
   <button class="btn alt" id="closeDone">Close</button>
 </dialog>
 
@@ -198,10 +211,6 @@ const CONFIG = {
   depositPercent: 50,                // downpayment due before check-in
   payment: "GCash: 09XX XXX XXXX (Casa James) · Bank: BANK NAME, ACCT NO. 0000-0000-00",   // EDIT: your real payment details
   contact: "09XX XXX XXXX (Viber / Messenger)",   // EDIT: where guests send their proof of payment
-  // Google Sheet link: paste your Apps Script web app URL here (see setup steps). Leave "" to run without it.
-  sheetUrl: "",
-  currency: "₱",
-  maxNights: 14,
   // Price per night, by group size
   rooms: [
     { id:"p10", name:"10 pax", price:15000, cap:10, note:"Up to 10 guests" },
@@ -244,7 +253,6 @@ const fmt = s => parse(s).toLocaleDateString("en-PH",{weekday:"short",month:"sho
 const money = n => CONFIG.currency + n.toLocaleString("en-PH");
 const nightsBetween = (a,b) => Math.round((parse(b)-parse(a))/864e5);
 
-let remote = [];   // bookings from the Google Sheet (dates only)
 let saved = [];
 try { saved = JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch(e){} };
@@ -266,7 +274,7 @@ function takenNights(roomId){
   const set = new Set();
   const add = (from,to) => { for(let d=from; d<=to; d=addDays(d,1)) set.add(d); };
   CONFIG.blocked.forEach(b => { if(b.roomId==="all"||b.roomId===roomId) add(b.from,b.to); });
-  remote.concat(saved).forEach(b => { for(let d=b.checkIn; d<b.checkOut; d=addDays(d,1)) set.add(d); });
+  saved.forEach(b => { for(let d=b.checkIn; d<b.checkOut; d=addDays(d,1)) set.add(d); });
   return set;
 }
 
@@ -374,24 +382,38 @@ function updateSummary(){
     + `<div><span><b>Balance to pay upon check-in</b></span><b style="float:right">${money(p.total-depositOf(p.total))}</b></div>`;
 }
 
+const STATUS = {
+  "Pending":"Waiting for downpayment", "Half paid":"Downpayment received (half paid)",
+  "Fully paid":"Fully paid", "Cancelled":"Cancelled by the resort"
+};
+const badge = (cls,t) => `<span class="badge ${cls}">${t}</span>`;
+const esc = v => String(v==null?"":v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function details(b){
+  return `<small><b>Name:</b> ${esc(b.name)}<br><b>Mobile number:</b> ${esc(b.phone)}<br><b>Guests:</b> ${esc(b.guests)}<br>
+    <b>Check-in:</b> ${fmt(b.checkIn)}, ${CONFIG.checkInTime}<br><b>Check-out:</b> ${fmt(b.checkOut)}, ${CONFIG.checkOutTime}${b.payRef?`<br><b>Payment ref:</b> ${esc(b.payRef)}`:""}</small>`;
+}
+function payBox(b,st){
+  const dep = b.deposit||0, bal = b.balance||0;
+  const depPaid = st==="Half paid" || st==="Fully paid", balPaid = st==="Fully paid", off = st==="Cancelled";
+  const depBadge = off ? badge("na","Cancelled") : depPaid ? badge("paid","Paid ✓") : badge("due", b.payRef ? "Waiting to verify" : "Unpaid, due before check-in");
+  const balBadge = off ? badge("na","Cancelled") : balPaid ? badge("paid","Paid ✓") : badge("due","Pay upon check-in");
+  return `<div class="pay">
+    <span>Total</span><span><b>${money(b.total)}</b></span>
+    <span>Downpayment (${CONFIG.depositPercent}%): ${money(dep)}</span><span>${depBadge}</span>
+    <span>Balance: ${money(bal)}</span><span>${balBadge}</span></div>`;
+}
 function renderBookings(){
   $("bookings").innerHTML = saved.length ? saved.map(b=>{
-    return `<div class="bk"><div><b>${b.ref}</b> · ${b.roomName||b.roomId}<br>
-      <small>${b.name} · ${b.phone} · ${b.guests} guests<br>
-      ${fmt(b.checkIn)} ${CONFIG.checkInTime} to ${fmt(b.checkOut)} ${CONFIG.checkOutTime}<br>
-      Total ${money(b.total)} · Downpayment ${money(b.deposit||0)} · Balance at check-in ${money(b.balance||0)}</small></div>
-      <button data-cancel="${b.ref}">Cancel booking</button></div>`;
+    const st = b.status || "Pending";
+    const btn = (to,label,cls) => `<button class="${cls||""}" data-ref="${esc(b.ref)}" data-set="${to}" ${st===to?"disabled":""}>${label}</button>`;
+    return `<div class="bk"><div><b>${esc(b.ref)}</b> · ${esc(b.roomName||b.roomId)} · <b style="color:var(--lagoon)">${STATUS[st]||esc(st)}</b><br>
+      ${details(b)}${payBox(b,st)}</div>
+      <div class="acts">${btn("Half paid","Mark half paid","ok")}${btn("Fully paid","Mark fully paid","ok")}${btn("Pending","Set to unpaid")}
+      <button data-cancel="${esc(b.ref)}">Cancel booking</button></div></div>`;
   }).join("") : `<span style="color:var(--muted)">No bookings yet. Pick your dates above to make one.</span>`;
 }
+
 function p0(){ return (start&&end) ? pricing() : {}; }
-function sendToSheet(rec){
-  if(!CONFIG.sheetUrl) return;
-  try{ fetch(CONFIG.sheetUrl,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify(rec)}); }catch(e){}
-}
-function loadRemote(){
-  if(!CONFIG.sheetUrl) return;
-  fetch(CONFIG.sheetUrl).then(r=>r.json()).then(list=>{ remote = list; render(); }).catch(()=>{});
-}
 function submit(){
   const r = CONFIG.rooms.find(x=>x.id===room);
   const name = $("name").value.trim(), phone = $("phone").value.trim();
@@ -404,14 +426,15 @@ function submit(){
   if(!(guests>=1) || guests>r.cap) return err(`The ${r.name} rate covers 1 to ${r.cap} guests. Pick a larger group size for more.`);
   const ref = "CJ-" + Math.random().toString(36).slice(2,7).toUpperCase();
   const p = pricing(); const total = p.total;
+  const payRef = $("payref").value.trim();
   const dep = depositOf(total), bal = total - dep;
-  const rec = {ref, roomId:room, roomName:r.name, checkIn:start, checkOut:end, name, phone, guests, total, deposit:dep, balance:bal, discount:p.disc};
+  const rec = {ref, roomId:room, roomName:r.name, checkIn:start, checkOut:end, name, phone, guests, total, deposit:dep, balance:bal, discount:p.disc, payRef};
   saved.push(rec);
   persist();
-  sendToSheet(rec);
   $("doneMsg").innerHTML = `<b>${r.name}</b>, ${fmt(start)} ${CONFIG.checkInTime} to ${fmt(end)} ${CONFIG.checkOutTime}.<br>Reference: <b>${ref}</b><br><br>
     Total: ${money(total)}<br>Downpayment (${CONFIG.depositPercent}%), pay before check-in: <b>${money(dep)}</b><br>Balance to pay upon check-in: <b>${money(bal)}</b><br><br>
-    Your booking is confirmed once the downpayment is received. Pay to: ${CONFIG.payment}<br>Then send your proof of payment and reference to ${CONFIG.contact}.`;
+    ${payRef ? `We got your payment reference <b>${payRef}</b>. Your booking is marked as <b>half paid</b> once we verify it.<br>Please also send your proof of payment and booking reference to ${CONFIG.contact}.`
+             : `Your booking is confirmed once the downpayment is received. Pay to: ${CONFIG.payment}<br>Then send your proof of payment and booking reference to ${CONFIG.contact}.`}`;
   $("done").showModal();
   start = end = null; $("err").textContent = "";
   render(); renderBookings();
@@ -429,13 +452,16 @@ $("todayBtn").onclick = () => { view = new Date(today.getFullYear(), today.getMo
 $("clear").onclick = () => { start = end = null; $("err").textContent = ""; render(); };
 $("submit").onclick = submit;
 $("promo").addEventListener("input", updateSummary);
+$("copyMsg").onclick = async () => { try{ await navigator.clipboard.writeText($("doneMsg").innerText); $("copyMsg").textContent = "Copied ✓"; }catch(e){ $("copyMsg").textContent = "Copy failed, select the text instead"; } setTimeout(()=>$("copyMsg").textContent="Copy message for the guest",2000); };
 $("closeDone").onclick = () => $("done").close();
 $("bookings").addEventListener("click", e => {
+  const sb = e.target.closest("button[data-set]");
+  if(sb && !sb.disabled){ const b = saved.find(x=>x.ref===sb.dataset.ref); if(b){ b.status = sb.dataset.set; persist(); renderBookings(); } return; }
   const ref = e.target.dataset.cancel;
   if(ref && confirm(`Cancel booking ${ref}?`)){ saved = saved.filter(b=>b.ref!==ref); persist(); render(); renderBookings(); }
 });
 
-init(); renderBookings(); loadRemote();
+init(); renderBookings();
 </script>
 </body>
 </html>

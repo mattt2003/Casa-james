@@ -148,9 +148,8 @@ footer{padding:30px 0;color:var(--muted);font-size:.9rem;border-top:1px solid va
         <input type="number" id="guests" min="1" value="2">
         <label for="name">Full name</label>
         <input type="text" id="name" autocomplete="name">
-        <div class="row">
-          <div><label for="email">Email</label><input type="email" id="email" autocomplete="email"></div>
-          <div><label for="phone">Phone</label><input type="tel" id="phone" autocomplete="tel"></div>
+        <div class="row" style="grid-template-columns:1fr">
+          <div><label for="phone">Mobile number</label><input type="tel" id="phone" autocomplete="tel"></div>
         </div>
         <label for="promo">Promo code (optional)</label>
         <input type="text" id="promo" autocomplete="off" placeholder="Enter code">
@@ -175,8 +174,8 @@ footer{padding:30px 0;color:var(--muted);font-size:.9rem;border-top:1px solid va
   </section>
 
   <section>
-    <h2>Bookings on this device</h2>
-    <p class="sub">Saved in your browser only. See the README notes to connect a real backend.</p>
+    <h2>Your bookings</h2>
+    <p class="sub">Bookings you made on this device.</p>
     <div class="card" id="bookings"></div>
   </section>
 </main>
@@ -184,9 +183,8 @@ footer{padding:30px 0;color:var(--muted);font-size:.9rem;border-top:1px solid va
 <footer><div class="wrap" id="foot"></div></footer>
 
 <dialog id="done">
-  <h2 style="font-size:1.6rem">Reservation request saved</h2>
+  <h2 style="font-size:1.6rem">Reservation request sent</h2>
   <p id="doneMsg"></p>
-  <a class="btn" id="mailLink" style="display:block;text-align:center;text-decoration:none">Email the resort with your booking</a>
   <button class="btn alt" id="closeDone">Close</button>
 </dialog>
 
@@ -199,7 +197,9 @@ const CONFIG = {
   checkOutTime: "10:00 AM",          // check-out is the next day (or the last day of the stay)
   depositPercent: 50,                // downpayment due before check-in
   payment: "GCash: 09XX XXX XXXX (Casa James) · Bank: BANK NAME, ACCT NO. 0000-0000-00",   // EDIT: your real payment details
-  email: "reservations@example.com",      // where the confirmation email goes
+  contact: "09XX XXX XXXX (Viber / Messenger)",   // EDIT: where guests send their proof of payment
+  // Google Sheet link: paste your Apps Script web app URL here (see setup steps). Leave "" to run without it.
+  sheetUrl: "",
   currency: "₱",
   maxNights: 14,
   // Price per night, by group size
@@ -244,6 +244,7 @@ const fmt = s => parse(s).toLocaleDateString("en-PH",{weekday:"short",month:"sho
 const money = n => CONFIG.currency + n.toLocaleString("en-PH");
 const nightsBetween = (a,b) => Math.round((parse(b)-parse(a))/864e5);
 
+let remote = [];   // bookings from the Google Sheet (dates only)
 let saved = [];
 try { saved = JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch(e){} };
@@ -265,7 +266,7 @@ function takenNights(roomId){
   const set = new Set();
   const add = (from,to) => { for(let d=from; d<=to; d=addDays(d,1)) set.add(d); };
   CONFIG.blocked.forEach(b => { if(b.roomId==="all"||b.roomId===roomId) add(b.from,b.to); });
-  saved.forEach(b => { for(let d=b.checkIn; d<b.checkOut; d=addDays(d,1)) set.add(d); });
+  remote.concat(saved).forEach(b => { for(let d=b.checkIn; d<b.checkOut; d=addDays(d,1)) set.add(d); });
   return set;
 }
 
@@ -273,7 +274,7 @@ function init(){
   $("brand").textContent = CONFIG.name;
   document.querySelectorAll(".ci").forEach(e=>e.textContent=CONFIG.checkInTime);
   document.querySelectorAll(".co").forEach(e=>e.textContent=CONFIG.checkOutTime);
-  $("foot").textContent = `© ${today.getFullYear()} ${CONFIG.name} · ${CONFIG.location} · Reservations: ${CONFIG.email}`;
+  $("foot").textContent = `© ${today.getFullYear()} ${CONFIG.name} · ${CONFIG.location} · Contact: ${CONFIG.contact}`;
   $("dow").innerHTML = ["Su","Mo","Tu","We","Th","Fr","Sa"].map(d=>`<span>${d}</span>`).join("");
   $("monthSel").innerHTML = MONTHS.map((m,i)=>`<option value="${i}">${m}</option>`).join("");
   const y0 = today.getFullYear();
@@ -370,37 +371,47 @@ function updateSummary(){
     + (p.codeMsg ? `<div style="color:var(--muted);font-size:.85rem">${p.codeMsg}</div>` : "")
     + `<div class="total"><span>Total</span><span>${money(p.total)}</span></div>`
     + `<div style="margin-top:8px"><span>Downpayment (${CONFIG.depositPercent}%), pay before check-in</span><b style="float:right">${money(depositOf(p.total))}</b></div>`
-    + `<div style="color:var(--muted)"><span>Balance at check-in</span><span style="float:right">${money(p.total-depositOf(p.total))}</span></div>`;
+    + `<div><span><b>Balance to pay upon check-in</b></span><b style="float:right">${money(p.total-depositOf(p.total))}</b></div>`;
 }
 
 function renderBookings(){
   $("bookings").innerHTML = saved.length ? saved.map(b=>{
-    const r = CONFIG.rooms.find(x=>x.id===b.roomId);
-    return `<div class="bk"><div><b>${b.ref}</b> · ${r?r.name:b.roomId}<br>
-      <small>${fmt(b.checkIn)} ${CONFIG.checkInTime} to ${fmt(b.checkOut)} ${CONFIG.checkOutTime} · ${b.name} · Downpayment ${money(b.deposit||0)}</small></div>
+    return `<div class="bk"><div><b>${b.ref}</b> · ${b.roomName||b.roomId}<br>
+      <small>${b.name} · ${b.phone} · ${b.guests} guests<br>
+      ${fmt(b.checkIn)} ${CONFIG.checkInTime} to ${fmt(b.checkOut)} ${CONFIG.checkOutTime}<br>
+      Total ${money(b.total)} · Downpayment ${money(b.deposit||0)} · Balance at check-in ${money(b.balance||0)}</small></div>
       <button data-cancel="${b.ref}">Cancel booking</button></div>`;
   }).join("") : `<span style="color:var(--muted)">No bookings yet. Pick your dates above to make one.</span>`;
 }
-
 function p0(){ return (start&&end) ? pricing() : {}; }
+function sendToSheet(rec){
+  if(!CONFIG.sheetUrl) return;
+  try{ fetch(CONFIG.sheetUrl,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify(rec)}); }catch(e){}
+}
+function loadRemote(){
+  if(!CONFIG.sheetUrl) return;
+  fetch(CONFIG.sheetUrl).then(r=>r.json()).then(list=>{ remote = list; render(); }).catch(()=>{});
+}
 function submit(){
   const r = CONFIG.rooms.find(x=>x.id===room);
-  const name = $("name").value.trim(), email = $("email").value.trim(), phone = $("phone").value.trim();
+  const name = $("name").value.trim(), phone = $("phone").value.trim();
   const guests = +$("guests").value;
   const err = m => { $("err").textContent = m; };
   if(!start || !end) return err("Select check-in and check-out dates.");
   if(!name) return err("Enter your full name.");
-  if(!/^\S+@\S+\.\S+$/.test(email)) return err("Enter a valid email address.");
   if(!phone) return err("Enter a phone number.");
   if(p0().codeBad) return err("That promo code isn't valid. Clear it or enter another.");
   if(!(guests>=1) || guests>r.cap) return err(`The ${r.name} rate covers 1 to ${r.cap} guests. Pick a larger group size for more.`);
   const ref = "CJ-" + Math.random().toString(36).slice(2,7).toUpperCase();
   const p = pricing(); const total = p.total;
-  saved.push({ref, roomId:room, checkIn:start, checkOut:end, name, email, phone, guests, total, deposit:depositOf(total), discount:p.disc});
+  const dep = depositOf(total), bal = total - dep;
+  const rec = {ref, roomId:room, roomName:r.name, checkIn:start, checkOut:end, name, phone, guests, total, deposit:dep, balance:bal, discount:p.disc};
+  saved.push(rec);
   persist();
-  const body = `Reservation ${ref}%0D%0A${r.name}%0D%0ACheck-in: ${fmt(start)}%0D%0ACheck-out: ${fmt(end)}%0D%0AGuests: ${guests}%0D%0A${p.disc?"Discount: -"+money(p.disc)+" ("+p.applied.map(a=>a.label).join(", ")+")%0D%0A":""}Total: ${money(total)}%0D%0ADownpayment (${CONFIG.depositPercent}%25): ${money(depositOf(total))}%0D%0ACheck-in time: ${CONFIG.checkInTime}%0D%0ACheck-out time: ${CONFIG.checkOutTime}%0D%0AName: ${encodeURIComponent(name)}%0D%0APhone: ${encodeURIComponent(phone)}`;
-  $("mailLink").href = `mailto:${CONFIG.email}?subject=${encodeURIComponent("Booking "+ref)}&body=${body}`;
-  $("doneMsg").textContent = `${r.name}, ${fmt(start)} to ${fmt(end)}. Your reference is ${ref}. Total ${money(total)}. Check-in ${CONFIG.checkInTime}, check-out ${CONFIG.checkOutTime}. To confirm, pay the ${CONFIG.depositPercent}% downpayment of ${money(depositOf(total))} before check-in, then email the proof of payment. Payment details: ${CONFIG.payment}`;
+  sendToSheet(rec);
+  $("doneMsg").innerHTML = `<b>${r.name}</b>, ${fmt(start)} ${CONFIG.checkInTime} to ${fmt(end)} ${CONFIG.checkOutTime}.<br>Reference: <b>${ref}</b><br><br>
+    Total: ${money(total)}<br>Downpayment (${CONFIG.depositPercent}%), pay before check-in: <b>${money(dep)}</b><br>Balance to pay upon check-in: <b>${money(bal)}</b><br><br>
+    Your booking is confirmed once the downpayment is received. Pay to: ${CONFIG.payment}<br>Then send your proof of payment and reference to ${CONFIG.contact}.`;
   $("done").showModal();
   start = end = null; $("err").textContent = "";
   render(); renderBookings();
@@ -424,7 +435,7 @@ $("bookings").addEventListener("click", e => {
   if(ref && confirm(`Cancel booking ${ref}?`)){ saved = saved.filter(b=>b.ref!==ref); persist(); render(); renderBookings(); }
 });
 
-init(); renderBookings();
+init(); renderBookings(); loadRemote();
 </script>
 </body>
 </html>

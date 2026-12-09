@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Casa James – Resort in Tagaytay | Book your stay</title>
+<meta name="description" content="Book your stay at Casa James, a resort in Tagaytay. Check available dates and reserve online.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0f3350; --lagoon:#1a7fc0; --foam:#eaf6fd; --sun:#f2b134; --card:#fff;
+  --line:#c6e2f3; --muted:#4b6b82; --booked:#dcebf5; --danger:#b3372f;
+  --hero:linear-gradient(180deg,#a9d8f5,#cfeafb); --hero-ink:#0f3350;
+}
+@media (prefers-color-scheme:dark){
+  :root{--ink:#e6f2fb; --foam:#0b2233; --card:#102f46; --line:#24506e; --muted:#9bbbd1; --booked:#1a3d57; --lagoon:#5ab8ee;
+    --hero:linear-gradient(180deg,#12405f,#0f3550); --hero-ink:#e6f2fb;}
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--foam);color:var(--ink);font:400 16px/1.55 Figtree,system-ui,sans-serif}
+h1,h2,h3{font-family:'Bricolage Grotesque',sans-serif;line-height:1.1;margin:0}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header.hero{background:var(--hero);color:var(--hero-ink);padding:28px 0 90px;position:relative;overflow:hidden}
+header.hero::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:70px;
+  background:var(--foam);clip-path:path('M0 40 Q 180 0 360 36 T 720 36 T 1080 36 T 1440 36 V70 H0Z');
+  background-size:cover}
+nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:64px}
+.logo{font:800 1.25rem 'Bricolage Grotesque';letter-spacing:.01em}
+nav a{text-decoration:none;font-weight:600;background:var(--sun);color:#0f3350;padding:9px 18px;border-radius:999px}
+.hero h1{font-size:clamp(2.4rem,7vw,4.6rem);max-width:12ch;font-weight:800}
+.hero p{max-width:46ch;opacity:.85;font-size:1.1rem;margin:18px 0 0}
+.sun{position:absolute;right:8%;top:60px;width:150px;height:150px;border-radius:50%;background:var(--sun);opacity:.9}
+@media(max-width:640px){.sun{width:80px;height:80px;top:90px}}
+main{padding:10px 0 60px}
+section{margin-top:44px}
+section>h2{font-size:1.8rem;margin-bottom:6px}
+.sub{color:var(--muted);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:24px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+/* rooms */
+.rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.room{cursor:pointer;text-align:left;font:inherit;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:18px;transition:border-color .15s}
+.room:hover{border-color:var(--lagoon)}
+.room[aria-pressed=true]{border-color:var(--lagoon);box-shadow:0 0 0 3px color-mix(in srgb,var(--lagoon) 25%,transparent)}
+.room b{font:700 1.15rem 'Bricolage Grotesque'}
+.room .price{font-weight:600;color:var(--lagoon);margin:6px 0}
+.room small{color:var(--muted);display:block}
+/* calendar */
+.cal-head{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.cal-head .sp{flex:1}
+select,input,button.btn{font:inherit;color:inherit}
+select,input[type=text],input[type=email],input[type=tel],input[type=number]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.cal-head select{width:auto}
+.icon{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:1.1rem;color:var(--ink)}
+.icon:hover{border-color:var(--lagoon)}
+.dow,.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.dow span{text-align:center;font-size:.8rem;color:var(--muted);padding:4px 0}
+.day{aspect-ratio:1;border:0;border-radius:10px;background:transparent;font:inherit;color:inherit;cursor:pointer;position:relative}
+.day:hover:not(:disabled){background:color-mix(in srgb,var(--lagoon) 18%,transparent)}
+.day:disabled{cursor:not-allowed;color:var(--muted);background:var(--booked);text-decoration:line-through;opacity:.8}
+.day.past{background:transparent;text-decoration:none;opacity:.4}
+.day.in{background:color-mix(in srgb,var(--lagoon) 22%,transparent);border-radius:0}
+.day.edge{background:var(--lagoon);color:#fff;font-weight:700}
+.day.today::after{content:"";position:absolute;bottom:5px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--sun)}
+.legend{display:flex;gap:16px;font-size:.85rem;color:var(--muted);margin-top:14px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+/* form */
+label{display:block;font-weight:600;font-size:.9rem;margin:14px 0 5px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.summary{margin-top:18px;padding:14px;border-radius:12px;background:var(--foam);border:1px dashed var(--line)}
+.summary div{display:flex;justify-content:space-between;padding:2px 0}
+.summary .total{font:700 1.2rem 'Bricolage Grotesque';border-top:1px solid var(--line);margin-top:6px;padding-top:8px}
+.btn{width:100%;margin-top:16px;padding:14px;border:0;border-radius:12px;background:var(--lagoon);color:#fff;font-weight:600;font-size:1rem;cursor:pointer}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.err{color:var(--danger);font-size:.9rem;min-height:1.3em;margin-top:8px}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+/* amenities & bookings */
+.amen{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.amen div{padding:16px;border-left:4px solid var(--sun);background:var(--card);border-radius:0 12px 12px 0}
+.amen b{display:block}
+.amen span{color:var(--muted);font-size:.92rem}
+.bk{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.bk:last-child{border:0}
+.bk button{background:none;border:1px solid var(--line);color:var(--danger);border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+dialog{border:0;border-radius:18px;padding:28px;max-width:440px;width:calc(100% - 32px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(5,20,26,.6)}
+footer{padding:30px 0;color:var(--muted);font-size:.9rem;border-top:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="sun" aria-hidden="true"></div>
+  <div class="wrap">
+    <nav>
+      <span class="logo" id="brand"></span>
+      <a href="#book">Book now</a>
+    </nav>
+    <h1>Cool mornings in Tagaytay.</h1>
+    <p>Casa James is your group getaway in Tagaytay. Pick your dates, choose your group size, and reserve in under a minute.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="rooms">
+    <h2>Choose your group size</h2>
+    <p class="sub">Rates are per night for the whole property.</p>
+    <div class="rooms" id="roomList"></div>
+  </section>
+
+  <section id="book">
+    <h2>Pick your dates</h2>
+    <p class="sub">Select a check-in date, then a check-out date. Crossed-out days are already taken.</p>
+    <div class="grid">
+      <div class="card">
+        <div class="cal-head">
+          <button class="icon" id="prev" aria-label="Previous month">‹</button>
+          <select id="monthSel" aria-label="Month"></select>
+          <select id="yearSel" aria-label="Year"></select>
+          <button class="icon" id="next" aria-label="Next month">›</button>
+          <span class="sp"></span>
+          <button class="icon" id="todayBtn" title="Jump to today" aria-label="Jump to today">⌂</button>
+        </div>
+        <div class="dow" id="dow"></div>
+        <div class="days" id="days"></div>
+        <div class="legend">
+          <span><i style="background:var(--lagoon)"></i>Your stay</span>
+          <span><i style="background:var(--booked)"></i>Taken</span>
+          <span><i style="background:var(--sun);border-radius:50%"></i>Today</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:1.3rem">Your reservation</h3>
+        <div class="row">
+          <div><label>Check-in</label><input type="text" id="inTxt" readonly placeholder="Select date"></div>
+          <div><label>Check-out</label><input type="text" id="outTxt" readonly placeholder="Select date"></div>
+        </div>
+        <label for="roomSel">Group size</label>
+        <select id="roomSel" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)"></select>
+        <label for="guests">Number of guests</label>
+        <input type="number" id="guests" min="1" value="2">
+        <label for="name">Full name</label>
+        <input type="text" id="name" autocomplete="name">
+        <div class="row">
+          <div><label for="email">Email</label><input type="email" id="email" autocomplete="email"></div>
+          <div><label for="phone">Phone</label><input type="tel" id="phone" autocomplete="tel"></div>
+        </div>
+        <label for="promo">Promo code (optional)</label>
+        <input type="text" id="promo" autocomplete="off" placeholder="Enter code">
+        <div class="summary" id="summary" aria-live="polite"></div>
+        <div class="err" id="err" role="alert"></div>
+        <button class="btn" id="submit">Reserve this stay</button>
+        <button class="btn alt" id="clear" type="button" style="margin-top:8px">Clear dates</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What’s included</h2>
+    <p class="sub">Every room comes with these.</p>
+    <div class="amen">
+      <div><b>Made for groups</b><span>Rates by group size, from 10 to 30 guests.</span></div>
+      <div><b>Free Wi-Fi</b><span>In rooms and common areas.</span></div>
+      <div><b>Tagaytay’s cool weather</b><span>Fresh highland air all year round.</span></div>
+      <div><b>Free parking</b><span>On site, first come first served.</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Bookings on this device</h2>
+    <p class="sub">Saved in your browser only. See the README notes to connect a real backend.</p>
+    <div class="card" id="bookings"></div>
+  </section>
+</main>
+
+<footer><div class="wrap" id="foot"></div></footer>
+
+<dialog id="done">
+  <h2 style="font-size:1.6rem">Reservation saved</h2>
+  <p id="doneMsg"></p>
+  <a class="btn" id="mailLink" style="display:block;text-align:center;text-decoration:none">Email the resort to confirm</a>
+  <button class="btn alt" id="closeDone">Close</button>
+</dialog>
+
+<script>
+/* ============ EDIT THIS SECTION ============ */
+const CONFIG = {
+  name: "Casa James",
+  location: "Tagaytay, Cavite",
+  email: "reservations@example.com",      // where the confirmation email goes
+  currency: "₱",
+  maxNights: 14,
+  // Price per night, by group size
+  rooms: [
+    { id:"p10", name:"10 pax", price:15000, cap:10, note:"Up to 10 guests" },
+    { id:"p12", name:"12 pax", price:17000, cap:12, note:"Up to 12 guests" },
+    { id:"p15", name:"15 pax", price:20000, cap:15, note:"Up to 15 guests" },
+    { id:"p20", name:"20 pax", price:22000, cap:20, note:"Up to 20 guests" },
+    { id:"p25", name:"25 pax", price:27000, cap:25, note:"Up to 25 guests" },
+    { id:"p30", name:"30 pax", price:32000, cap:30, note:"Up to 30 guests" }
+  ],
+  // DISCOUNTS. Edit, add or delete freely. Fields:
+  //  code: guests type this in the promo box   |  auto:true = applied to everyone who qualifies
+  //  type: "percent" (off the total) or "fixed" (peso amount off the whole stay)
+  //  optional limits: minNights, rooms:["p20","p25"], validFrom/validTo (check-in date range)
+  stackDiscounts: false,   // false = guest gets only the single best discount; true = all that apply add up
+  discounts: [
+    { label:"3+ nights stay", auto:true, type:"percent", value:10, minNights:3 },
+    { label:"Promo HELLO2027", code:"HELLO2027", type:"percent", value:5, validFrom:"2026-12-01", validTo:"2027-01-31" },
+    { label:"Promo SAVE2K", code:"SAVE2K", type:"fixed", value:2000, minNights:2 }
+  ],
+  // Booked NIGHTS (YYYY-MM-DD, inclusive). "Dec 4-6" = nights of Dec 4 and 5.
+  blocked: [
+    { roomId:"all", from:"2026-12-04", to:"2026-12-06" },
+    { roomId:"all", from:"2026-12-11", to:"2026-12-11" },
+    { roomId:"all", from:"2026-12-17", to:"2026-12-18" },
+    { roomId:"all", from:"2026-12-20", to:"2026-12-21" },
+    { roomId:"all", from:"2026-12-24", to:"2026-12-29" },
+    { roomId:"all", from:"2026-12-31", to:"2027-01-02" }
+  ]
+};
+/* ============================================ */
+
+const $ = id => document.getElementById(id);
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const KEY = "resort-bookings-v1";
+const pad = n => String(n).padStart(2,"0");
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d); };
+const addDays = (s,n) => { const d = parse(s); d.setDate(d.getDate()+n); return iso(d); };
+const fmt = s => parse(s).toLocaleDateString("en-PH",{weekday:"short",month:"short",day:"numeric",year:"numeric"});
+const money = n => CONFIG.currency + n.toLocaleString("en-PH");
+const nightsBetween = (a,b) => Math.round((parse(b)-parse(a))/864e5);
+
+let saved = [];
+try { saved = JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){}
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch(e){} };
+
+const today = new Date();
+let view = new Date(today.getFullYear(), today.getMonth(), 1);   // opens on the current month
+let room = CONFIG.rooms[0].id;
+let start = null, end = null;
+
+/* Taken nights for a room: a night is the date you sleep there (check-in .. day before check-out) */
+function takenNights(roomId){
+  const set = new Set();
+  const add = (from,to) => { for(let d=from; d<=to; d=addDays(d,1)) set.add(d); };
+  CONFIG.blocked.forEach(b => { if(b.roomId==="all"||b.roomId===roomId) add(b.from,b.to); });
+  saved.forEach(b => { for(let d=b.checkIn; d<b.checkOut; d=addDays(d,1)) set.add(d); });
+  return set;
+}
+
+function init(){
+  $("brand").textContent = CONFIG.name;
+  $("foot").textContent = `© ${today.getFullYear()} ${CONFIG.name} · ${CONFIG.location} · Reservations: ${CONFIG.email}`;
+  $("dow").innerHTML = ["Su","Mo","Tu","We","Th","Fr","Sa"].map(d=>`<span>${d}</span>`).join("");
+  $("monthSel").innerHTML = MONTHS.map((m,i)=>`<option value="${i}">${m}</option>`).join("");
+  const y0 = today.getFullYear();
+  $("yearSel").innerHTML = [y0,y0+1,y0+2,y0+3].map(y=>`<option>${y}</option>`).join("");
+  $("roomList").innerHTML = CONFIG.rooms.map(r=>`
+    <button class="room" data-id="${r.id}" aria-pressed="${r.id===room}">
+      <b>${r.name}</b><div class="price">${money(r.price)} / night</div>
+      <small>${r.note}</small></button>`).join("");
+  $("roomSel").innerHTML = CONFIG.rooms.map(r=>`<option value="${r.id}">${r.name} – ${money(r.price)}/night</option>`).join("");
+  $("guests").value = CONFIG.rooms[0].cap;
+  render();
+}
+
+function selectRoom(id){
+  room = id; start = end = null;
+  document.querySelectorAll(".room").forEach(b=>b.setAttribute("aria-pressed", b.dataset.id===id));
+  $("roomSel").value = id; $("guests").value = CONFIG.rooms.find(x=>x.id===id).cap;
+  render();
+}
+
+function render(){
+  $("monthSel").value = view.getMonth();
+  $("yearSel").value = view.getFullYear();
+  const taken = takenNights(room);
+  const first = new Date(view.getFullYear(), view.getMonth(), 1);
+  const count = new Date(view.getFullYear(), view.getMonth()+1, 0).getDate();
+  const todayIso = iso(today);
+  let html = "";
+  for(let i=0;i<first.getDay();i++) html += "<span></span>";
+  for(let d=1; d<=count; d++){
+    const s = `${view.getFullYear()}-${pad(view.getMonth()+1)}-${pad(d)}`;
+    const past = s < todayIso;
+    const isTaken = taken.has(s);
+    /* a taken day can still be a check-out day if the previous night is free */
+    const asCheckout = start && !end && s > start && !taken.has(addDays(s,-1)) && isTaken && ![...rangeNights(start,s)].some(n=>taken.has(n));
+    const cls = ["day"];
+    if(past) cls.push("past");
+    if(s===todayIso) cls.push("today");
+    if(start && (s===start || s===end)) cls.push("edge");
+    else if(start && end && s>start && s<end) cls.push("in");
+    const off = past || (isTaken && !asCheckout);
+    html += `<button class="${cls.join(" ")}" data-d="${s}" ${off?"disabled":""} aria-label="${fmt(s)}${isTaken?", taken":""}">${d}</button>`;
+  }
+  $("days").innerHTML = html;
+  updateSummary();
+}
+
+function* rangeNights(a,b){ for(let d=a; d<b; d=addDays(d,1)) yield d; }
+
+function pickDay(s){
+  const taken = takenNights(room);
+  $("err").textContent = "";
+  if(!start || (start && end)){ start = s; end = null; }
+  else if(s <= start){ start = s; }
+  else {
+    const n = nightsBetween(start,s);
+    if([...rangeNights(start,s)].some(d=>taken.has(d))){ $("err").textContent = "Some nights in that range are taken. Choose different dates."; return; }
+    if(n > CONFIG.maxNights){ $("err").textContent = `Stays are limited to ${CONFIG.maxNights} nights.`; return; }
+    end = s;
+  }
+  render();
+}
+
+function pricing(){
+  const r = CONFIG.rooms.find(x=>x.id===room);
+  const n = nightsBetween(start,end), sub = r.price*n;
+  const code = $("promo").value.trim().toUpperCase();
+  const ok = d => (!d.minNights || n>=d.minNights) && (!d.rooms || d.rooms.includes(room))
+    && (!d.validFrom || start>=d.validFrom) && (!d.validTo || start<=d.validTo);
+  const hit = CONFIG.discounts.filter(d => d.auto || (code && d.code===code));
+  const good = hit.filter(ok).map(d => ({label:d.label, amt: Math.min(sub, d.type==="percent" ? Math.round(sub*d.value/100) : d.value)}));
+  let applied = CONFIG.stackDiscounts ? good : good.sort((a,b)=>b.amt-a.amt).slice(0,1);
+  const disc = Math.min(sub, applied.reduce((t,a)=>t+a.amt,0));
+  let codeMsg = "";
+  if(code){
+    const d = CONFIG.discounts.find(x=>x.code===code);
+    codeMsg = !d ? "That promo code isn't valid." : !ok(d) ? "This code doesn't apply to your dates, group size or length of stay." :
+      applied.some(a=>a.label===d.label) ? "" : "Code accepted, but a better discount is already applied.";
+  }
+  return {r,n,sub,applied,disc,total:sub-disc,codeMsg,codeBad:!!code && (!CONFIG.discounts.find(x=>x.code===code))};
+}
+
+function updateSummary(){
+  const r = CONFIG.rooms.find(x=>x.id===room);
+  $("inTxt").value = start ? fmt(start) : "";
+  $("outTxt").value = end ? fmt(end) : "";
+  $("guests").max = r.cap;
+  if(!start || !end){ $("summary").innerHTML = `<div style="color:var(--muted)">Select check-in and check-out dates to see your total.</div>`; return; }
+  const p = pricing();
+  $("summary").innerHTML = `<div><span>${money(r.price)} × ${p.n} night${p.n>1?"s":""}</span><span>${money(p.sub)}</span></div>`
+    + p.applied.map(a=>`<div style="color:var(--lagoon)"><span>${a.label}</span><span>−${money(a.amt)}</span></div>`).join("")
+    + (p.codeMsg ? `<div style="color:var(--muted);font-size:.85rem">${p.codeMsg}</div>` : "")
+    + `<div class="total"><span>Total, pay on arrival</span><span>${money(p.total)}</span></div>`;
+}
+
+function renderBookings(){
+  $("bookings").innerHTML = saved.length ? saved.map(b=>{
+    const r = CONFIG.rooms.find(x=>x.id===b.roomId);
+    return `<div class="bk"><div><b>${b.ref}</b> · ${r?r.name:b.roomId}<br>
+      <small>${fmt(b.checkIn)} to ${fmt(b.checkOut)} · ${b.name}</small></div>
+      <button data-cancel="${b.ref}">Cancel booking</button></div>`;
+  }).join("") : `<span style="color:var(--muted)">No bookings yet. Pick your dates above to make one.</span>`;
+}
+
+function p0(){ return (start&&end) ? pricing() : {}; }
+function submit(){
+  const r = CONFIG.rooms.find(x=>x.id===room);
+  const name = $("name").value.trim(), email = $("email").value.trim(), phone = $("phone").value.trim();
+  const guests = +$("guests").value;
+  const err = m => { $("err").textContent = m; };
+  if(!start || !end) return err("Select check-in and check-out dates.");
+  if(!name) return err("Enter your full name.");
+  if(!/^\S+@\S+\.\S+$/.test(email)) return err("Enter a valid email address.");
+  if(!phone) return err("Enter a phone number.");
+  if(p0().codeBad) return err("That promo code isn't valid. Clear it or enter another.");
+  if(!(guests>=1) || guests>r.cap) return err(`The ${r.name} rate covers 1 to ${r.cap} guests. Pick a larger group size for more.`);
+  const ref = "CJ-" + Math.random().toString(36).slice(2,7).toUpperCase();
+  const p = pricing(); const total = p.total;
+  saved.push({ref, roomId:room, checkIn:start, checkOut:end, name, email, phone, guests, total, discount:p.disc});
+  persist();
+  const body = `Reservation ${ref}%0D%0A${r.name}%0D%0ACheck-in: ${fmt(start)}%0D%0ACheck-out: ${fmt(end)}%0D%0AGuests: ${guests}%0D%0A${p.disc?"Discount: -"+money(p.disc)+" ("+p.applied.map(a=>a.label).join(", ")+")%0D%0A":""}Total: ${money(total)}%0D%0AName: ${encodeURIComponent(name)}%0D%0APhone: ${encodeURIComponent(phone)}`;
+  $("mailLink").href = `mailto:${CONFIG.email}?subject=${encodeURIComponent("Booking "+ref)}&body=${body}`;
+  $("doneMsg").textContent = `${r.name}, ${fmt(start)} to ${fmt(end)}. Your reference is ${ref}. Total ${money(total)}, paid on arrival.`;
+  $("done").showModal();
+  start = end = null; $("err").textContent = "";
+  render(); renderBookings();
+}
+
+/* events */
+$("roomList").addEventListener("click", e => { const b = e.target.closest(".room"); if(b) selectRoom(b.dataset.id); });
+$("roomSel").addEventListener("change", e => selectRoom(e.target.value));
+$("days").addEventListener("click", e => { const b = e.target.closest(".day"); if(b && !b.disabled) pickDay(b.dataset.d); });
+$("prev").onclick = () => { view.setMonth(view.getMonth()-1); render(); };
+$("next").onclick = () => { view.setMonth(view.getMonth()+1); render(); };
+$("monthSel").onchange = e => { view.setMonth(+e.target.value); render(); };
+$("yearSel").onchange = e => { view.setFullYear(+e.target.value); render(); };
+$("todayBtn").onclick = () => { view = new Date(today.getFullYear(), today.getMonth(), 1); render(); };
+$("clear").onclick = () => { start = end = null; $("err").textContent = ""; render(); };
+$("submit").onclick = submit;
+$("promo").addEventListener("input", updateSummary);
+$("closeDone").onclick = () => $("done").close();
+$("bookings").addEventListener("click", e => {
+  const ref = e.target.dataset.cancel;
+  if(ref && confirm(`Cancel booking ${ref}?`)){ saved = saved.filter(b=>b.ref!==ref); persist(); render(); renderBookings(); }
+});
+
+init(); renderBookings();
+</script>
+</body>
+</html>
